@@ -1,0 +1,16 @@
+version: 2
+currency: AED
+refund:
+  allowed_roles: [support]
+  automatic_cumulative_limit: 10000
+  require_approval_above_limit: true
+tools:
+  get_order:
+    allowed_roles: [support]
+    require_approval: false
+  cancel_order:
+    allowed_roles: [support]
+    require_approval: true
+  update_address:
+    allowed_roles: [support]
+    require_approval: true

@@ -1,0 +1,171 @@
+{
+  "schema_version": 1,
+  "mode": "sqlite",
+  "workers": 1,
+  "requests_per_workload": 40,
+  "history_rows_per_tenant": 2000,
+  "warmup_per_workload": 3,
+  "environment": {
+    "python": "3.12.5",
+    "os": "Windows"
+  },
+  "source_sha256": {
+    "app/services/auth.py": "0c1ffa112a81ce89476bca933f420012d9d0c952042d23b5b16b0f72704f0a66",
+    "app/api/dashboard_routes.py": "45c9b8663a19f69ffb6bd641cb6b501f9aa7e1e444bac4d94f179cf00e979f4e",
+    "app/models.py": "3fa994a35609e14b13a70014a76ffbe7e42a644882150fcfe44cb29fa0e40c3c",
+    "app/services/approvals.py": "dd68203eefc8fafed5e6e01b88fa7803952510410e541654d24bb4dd031418c0",
+    "app/main.py": "f3c42a59cea55c1f09db3487df3892991c5515dea4b71527a831b453e7cad068",
+    "migrations/versions/0001_initial.py": "619e239ef6895793f777a0e072e777000e49d5fe63e662c463cce9a9381e4415",
+    "migrations/versions/0002_immutable_policy_versions.py": "8f8149527f625176e16f62eabd5ce4db60a21eb7a561ba8c6ebc34cc3409a383",
+    "migrations/versions/0003_execution_jobs.py": "c821c6d26ce1a9cc5f58499f41628910514bbd3c487d2522e29dc42163d72da5",
+    "migrations/versions/0004_execution_recovery.py": "4bd26b707f3b5d0eaa0fe9a66eb76abf65da141a10d81b32d47b94a4590ebefb",
+    "migrations/versions/0005_agent_traces.py": "b4a2da3dd93f5798c86e0afe52442b3cf8a605a1a514f889b1de199d4d649b55",
+    "migrations/versions/0006_ecommerce.py": "52964530eb7a1fcee0822394debf1b8f033ad65b2de315cd463a9d6c2f9a98a3",
+    "migrations/versions/0007_communication.py": "9e9397b1efbf60f18fe2200bd5f38072cc5694df4b15037ebc7441e7991b2f96",
+    "migrations/versions/0008_finance.py": "51f8087f782dd58157723bf2fb78571f2a3796ceba5ac2d6b08a9576818ccef1",
+    "migrations/versions/0009_tool_traces.py": "51dc7b656b3ff5644e85603c9cc4bd743ba4c3288214e116deca264a9837ba1f",
+    "migrations/versions/0010_auth.py": "e50bc4b2402b31358776c263d624a05ea3e4a13b891dc299e0a9a13e1349fe24"
+  },
+  "workloads": {
+    "api_key_auth": {
+      "requests": 40,
+      "p50_ms": 3.138,
+      "p95_ms": 3.851,
+      "p99_ms": 4.022,
+      "throughput_rps": 314.15,
+      "sql_statements": 120,
+      "sql_per_request": 3.0
+    },
+    "jwt_auth": {
+      "requests": 40,
+      "p50_ms": 3.301,
+      "p95_ms": 4.155,
+      "p99_ms": 4.323,
+      "throughput_rps": 296.34,
+      "sql_statements": 120,
+      "sql_per_request": 3.0
+    },
+    "allowed_read": {
+      "requests": 40,
+      "p50_ms": 8.658,
+      "p95_ms": 12.981,
+      "p99_ms": 41.738,
+      "throughput_rps": 102.57,
+      "sql_statements": 640,
+      "sql_per_request": 16.0
+    },
+    "denied_read": {
+      "requests": 40,
+      "p50_ms": 8.151,
+      "p95_ms": 10.267,
+      "p99_ms": 11.329,
+      "throughput_rps": 120.91,
+      "sql_statements": 560,
+      "sql_per_request": 14.0
+    },
+    "idempotent_replay": {
+      "requests": 40,
+      "p50_ms": 7.155,
+      "p95_ms": 8.651,
+      "p99_ms": 8.755,
+      "throughput_rps": 136.01,
+      "sql_statements": 480,
+      "sql_per_request": 12.0
+    },
+    "overview": {
+      "requests": 40,
+      "p50_ms": 8.714,
+      "p95_ms": 10.016,
+      "p99_ms": 10.826,
+      "throughput_rps": 114.75,
+      "sql_statements": 400,
+      "sql_per_request": 10.0
+    },
+    "activity_personal": {
+      "requests": 40,
+      "p50_ms": 6.806,
+      "p95_ms": 8.251,
+      "p99_ms": 8.398,
+      "throughput_rps": 139.86,
+      "sql_statements": 240,
+      "sql_per_request": 6.0
+    },
+    "audit_tenant": {
+      "requests": 40,
+      "p50_ms": 7.499,
+      "p95_ms": 8.748,
+      "p99_ms": 9.056,
+      "throughput_rps": 130.78,
+      "sql_statements": 240,
+      "sql_per_request": 6.0
+    },
+    "pending_approvals": {
+      "requests": 40,
+      "p50_ms": 4.516,
+      "p95_ms": 5.9,
+      "p99_ms": 5.941,
+      "throughput_rps": 213.13,
+      "sql_statements": 200,
+      "sql_per_request": 5.0
+    }
+  },
+  "query_plans": {
+    "activity_tenant": [
+      [
+        8,
+        0,
+        0,
+        "SEARCH action_ledger USING INDEX sqlite_autoindex_action_ledger_2 (tenant_id=?)"
+      ],
+      [
+        23,
+        0,
+        0,
+        "USE TEMP B-TREE FOR ORDER BY"
+      ]
+    ],
+    "activity_personal": [
+      [
+        8,
+        0,
+        0,
+        "SEARCH action_ledger USING INDEX sqlite_autoindex_action_ledger_2 (tenant_id=?)"
+      ],
+      [
+        25,
+        0,
+        0,
+        "USE TEMP B-TREE FOR ORDER BY"
+      ]
+    ],
+    "audit_tenant": [
+      [
+        7,
+        0,
+        0,
+        "SCAN audit_logs"
+      ],
+      [
+        21,
+        0,
+        0,
+        "USE TEMP B-TREE FOR ORDER BY"
+      ]
+    ],
+    "audit_personal": [
+      [
+        7,
+        0,
+        0,
+        "SCAN audit_logs"
+      ],
+      [
+        23,
+        0,
+        0,
+        "USE TEMP B-TREE FOR ORDER BY"
+      ]
+    ]
+  },
+  "passed": true
+}

@@ -1,0 +1,43 @@
+version: 4
+currency: AED
+refund:
+  allowed_roles: [support]
+  automatic_cumulative_limit: 10000
+  require_approval_above_limit: true
+finance:
+  max_expense_amount: 500000
+  payment_budget: 2000000
+tools:
+  get_order:
+    allowed_roles: [support]
+    require_approval: false
+  cancel_order:
+    allowed_roles: [support]
+    require_approval: true
+  update_address:
+    allowed_roles: [support]
+    require_approval: true
+  send_email:
+    allowed_roles: [support]
+    require_approval: false
+  read_document:
+    allowed_roles: [support]
+    require_approval: false
+  share_document:
+    allowed_roles: [support]
+    require_approval: true
+  export_data:
+    allowed_roles: [support]
+    require_approval: true
+  get_expense:
+    allowed_roles: [finance_submitter, finance_controller]
+    require_approval: false
+  submit_expense:
+    allowed_roles: [finance_submitter]
+    require_approval: false
+  approve_expense:
+    allowed_roles: [finance_controller]
+    require_approval: true
+  process_payment:
+    allowed_roles: [finance_controller]
+    require_approval: true

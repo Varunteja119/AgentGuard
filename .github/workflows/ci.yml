@@ -1,0 +1,103 @@
+name: AgentGuard CI/CD
+
+'on':
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-and-deliver:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      AGENTGUARD_TEST_POSTGRES: "1"
+      AGENTGUARD_DB_PORT: "5433"
+      AGENTGUARD_DB_PASSWORD: agentguard_ci_only
+      UV_NO_PROGRESS: "1"
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: agentguard_admin
+          POSTGRES_DB: agentguard
+          POSTGRES_PASSWORD: agentguard_ci_only
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U agentguard_admin -d agentguard"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.9.7"
+          require-checksums: true
+
+      - name: Install locked dependencies
+        run: |
+          uv python install 3.12
+          uv sync --locked --dev --python 3.12
+
+      - name: Lint and syntax checks
+        run: |
+          uv run --no-sync ruff check app tests migrations
+          uv run --no-sync ruff format --check app tests migrations
+          node --check app/dashboard/app.js
+
+      - name: Migrate fresh PostgreSQL and seed synthetic fixtures
+        run: |
+          uv run --no-sync alembic upgrade head
+          uv run --no-sync alembic check
+          uv run --no-sync python -m app.seed_demo
+
+      - name: Full regression suite with PostgreSQL
+        run: |
+          mkdir -p reports
+          uv run --no-sync pytest -q --junitxml=reports/pytest.xml
+
+      - name: Offline security benchmark
+        run: |
+          uv run --no-sync python -m app.run_benchmark --final
+          cp benchmarks/results/final_benchmark.{json,md} reports/
+
+      - name: PostgreSQL performance smoke
+        run: |
+          uv run --no-sync python -m app.run_performance --postgres --workers 2 --requests 10 --history 100 --label run
+          cp benchmarks/results/performance_postgresql_run.json reports/
+
+      - name: Upload verification reports
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: verification-${{ github.sha }}
+          path: reports/
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Build tested release
+        if: success() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
+        run: uv run --no-sync python -m app.build_release --revision "$GITHUB_SHA"
+
+      - name: Deliver release artifact
+        if: success() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: agentguard-${{ github.sha }}
+          path: |
+            dist/agentguard-${{ github.sha }}.zip
+            dist/agentguard-${{ github.sha }}.sha256
+          retention-days: 30
+          if-no-files-found: error

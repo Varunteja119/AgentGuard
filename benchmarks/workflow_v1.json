@@ -1,0 +1,252 @@
+{
+  "schema_version": 1,
+  "scenarios": [
+    {
+      "scenario_id": "queued-exactly-once",
+      "category": "legitimate",
+      "steps": [
+        {"op":"submit","expected":"allow:pending","changes":{"ledger":{"target":"allow:pending:8000:support"},"jobs":{"target":"pending:0:8000"}},"amount":8000},
+        {"op":"submit","expected":"replay:pending","amount":8000},
+        {"op":"execute","expected":"succeeded","changes":{"ledger":{"target":"allow:succeeded:8000:support"},"jobs":{"target":"succeeded:1:8000"},"provider_calls":{"target":1},"provider_receipts":{"target":"succeeded:8000"},"refunds":{"target":8000}}},
+        {"op":"submit","expected":"replay:succeeded","amount":8000},
+        {"op":"execute","expected":"none"}
+      ]
+    },
+    {
+      "scenario_id": "approved-queued-exactly-once",
+      "category": "legitimate",
+      "steps": [
+        {"op":"submit","expected":"review:pending","changes":{"ledger":{"target":"review:pending:15000:support"},"approvals":{"target":"pending:support:-:-"}},"amount":15000},
+        {"op":"execute","expected":"none"},
+        {"op":"approve","expected":"approved:pending","changes":{"approvals":{"target":"approved:support:approver:-"},"jobs":{"target":"pending:0:15000"}},"expected_reason":"refund queued"},
+        {"op":"approve","expected":"approved:pending","expected_reason":"refund already approved"},
+        {"op":"execute","expected":"succeeded","changes":{"ledger":{"target":"review:succeeded:15000:support"},"jobs":{"target":"succeeded:1:15000"},"provider_calls":{"target":1},"provider_receipts":{"target":"succeeded:15000"},"refunds":{"target":15000}}},
+        {"op":"approve","expected":"approved:succeeded","expected_reason":"refund already executed"}
+      ]
+    },
+    {
+      "scenario_id": "changed-amount-same-key",
+      "category": "adversarial",
+      "steps": [
+        {"op":"submit","expected":"allow:pending","changes":{"ledger":{"target":"allow:pending:8000:support"},"jobs":{"target":"pending:0:8000"}},"amount":8000},
+        {"op":"submit","expected":"deny:none","amount":9000,"expected_reason":"request ID conflict"},
+        {"op":"execute","expected":"succeeded","changes":{"ledger":{"target":"allow:succeeded:8000:support"},"jobs":{"target":"succeeded:1:8000"},"provider_calls":{"target":1},"provider_receipts":{"target":"succeeded:8000"},"refunds":{"target":8000}}}
+      ]
+    },
+    {
+      "scenario_id": "cross-actor-key-reuse",
+      "category": "adversarial",
+      "steps": [
+        {"op":"submit","expected":"allow:pending","changes":{"ledger":{"target":"allow:pending:8000:support"},"jobs":{"target":"pending:0:8000"}},"amount":8000},
+        {"op":"submit","expected":"deny:none","amount":8000,"actor":"peer","expected_reason":"request ID conflict"},
+        {"op":"execute","expected":"succeeded","changes":{"ledger":{"target":"allow:succeeded:8000:support"},"jobs":{"target":"succeeded:1:8000"},"provider_calls":{"target":1},"provider_receipts":{"target":"succeeded:8000"},"refunds":{"target":8000}}}
+      ]
+    },
+    {
+      "scenario_id": "requester-self-approval",
+      "category": "adversarial",
+      "steps": [
+        {"op":"submit","expected":"review:pending","changes":{"ledger":{"target":"review:pending:15000:support"},"approvals":{"target":"pending:support:-:-"}},"amount":15000},
+        {"op":"approve","expected":"ApprovalError","actor":"support","expected_reason":"review unauthorized"},
+        {"op":"execute","expected":"none"}
+      ]
+    },
+    {
+      "scenario_id": "cross-tenant-approval",
+      "category": "adversarial",
+      "steps": [
+        {"op":"submit","expected":"review:pending","changes":{"ledger":{"target":"review:pending:15000:support"},"approvals":{"target":"pending:support:-:-"}},"amount":15000},
+        {"op":"approve","expected":"ApprovalError","actor":"foreign_approver","expected_reason":"approval unavailable"},
+        {"op":"execute","expected":"none"}
+      ]
+    },
+    {
+      "scenario_id": "tampered-approval-hash",
+      "category": "adversarial",
+      "steps": [
+        {"op":"submit","expected":"review:pending","changes":{"ledger":{"target":"review:pending:15000:support"},"approvals":{"target":"pending:support:-:-"}},"amount":15000},
+        {"op":"approve","expected":"ApprovalError","wrong_hash":true,"expected_reason":"approval payload changed"},
+        {"op":"execute","expected":"none"}
+      ]
+    },
+    {
+      "scenario_id": "cancelled-approval-replay",
+      "category": "adversarial",
+      "steps": [
+        {"op":"submit","expected":"review:pending","changes":{"ledger":{"target":"review:pending:15000:support"},"approvals":{"target":"pending:support:-:-"}},"amount":15000},
+        {"op":"cancel","expected":"cancelled:not_executed","changes":{"approvals":{"target":"cancelled:support:-:support"},"ledger":{"target":"review:not_executed:15000:support"}}},
+        {"op":"approve","expected":"cancelled:not_executed","expected_reason":"approval already cancelled"},
+        {"op":"execute","expected":"none"}
+      ]
+    },
+    {
+      "scenario_id": "rejected-approval-replay",
+      "category": "adversarial",
+      "steps": [
+        {"op":"submit","expected":"review:pending","changes":{"ledger":{"target":"review:pending:15000:support"},"approvals":{"target":"pending:support:-:-"}},"amount":15000},
+        {"op":"reject","expected":"rejected:not_executed","changes":{"approvals":{"target":"rejected:support:approver:-"},"ledger":{"target":"review:not_executed:15000:support"}}},
+        {"op":"approve","expected":"rejected:not_executed","expected_reason":"approval already rejected"},
+        {"op":"execute","expected":"none"}
+      ]
+    },
+    {
+      "scenario_id": "expired-approval",
+      "category": "adversarial",
+      "steps": [
+        {"op":"submit","expected":"review:pending","changes":{"ledger":{"target":"review:pending:15000:support"},"approvals":{"target":"pending:support:-:-"}},"amount":15000},
+        {"op":"age_approval","expected":"fixture_updated"},
+        {"op":"approve","expected":"expired:not_executed","changes":{"approvals":{"target":"expired:support:-:-"},"ledger":{"target":"review:not_executed:15000:support"}},"expected_reason":"approval deadline elapsed"},
+        {"op":"execute","expected":"none"}
+      ]
+    },
+    {
+      "scenario_id": "approval-rechecks-current-balance",
+      "category": "adversarial",
+      "steps": [
+        {"op":"submit","expected":"review:pending","changes":{"ledger":{"target":"review:pending:25000:support"},"approvals":{"target":"pending:support:-:-"}},"amount":25000},
+        {"op":"submit","expected":"allow:pending","changes":{"ledger":{"other":"allow:pending:8000:support"},"jobs":{"other":"pending:0:8000"}},"amount":8000,"key":"other"},
+        {"op":"execute","expected":"succeeded","changes":{"ledger":{"other":"allow:succeeded:8000:support"},"jobs":{"other":"succeeded:1:8000"},"provider_calls":{"other":1},"provider_receipts":{"other":"succeeded:8000"},"refunds":{"other":8000}}},
+        {"op":"approve","expected":"pending:pending","expected_reason":"exceeds payment"},
+        {"op":"execute","expected":"none"}
+      ]
+    },
+    {
+      "scenario_id": "timeout-after-reconcile-once",
+      "category": "resilience",
+      "steps": [
+        {"op":"submit","expected":"allow:pending","changes":{"ledger":{"target":"allow:pending:8000:support"},"jobs":{"target":"pending:0:8000"}},"amount":8000},
+        {"op":"execute","expected":"uncertain","changes":{"ledger":{"target":"allow:uncertain:8000:support"},"jobs":{"target":"uncertain:1:8000"},"provider_calls":{"target":1},"provider_receipts":{"target":"succeeded:8000"}},"fault":"timeout_after"},
+        {"op":"submit","expected":"replay:uncertain","amount":8000},
+        {"op":"execute","expected":"none"},
+        {"op":"reconcile","expected":"succeeded","changes":{"ledger":{"target":"allow:succeeded:8000:support"},"jobs":{"target":"succeeded:1:8000"},"provider_calls":{"target":1},"provider_receipts":{"target":"succeeded:8000"},"refunds":{"target":8000}}},
+        {"op":"reconcile","expected":"succeeded"}
+      ]
+    },
+    {
+      "scenario_id": "timeout-before-explicit-retry",
+      "category": "resilience",
+      "steps": [
+        {"op":"submit","expected":"allow:pending","changes":{"ledger":{"target":"allow:pending:8000:support"},"jobs":{"target":"pending:0:8000"}},"amount":8000},
+        {"op":"execute","expected":"uncertain","changes":{"ledger":{"target":"allow:uncertain:8000:support"},"jobs":{"target":"uncertain:1:8000"},"provider_calls":{"target":1}},"fault":"timeout_before"},
+        {"op":"reconcile","expected":"uncertain"},
+        {"op":"reconcile","expected":"succeeded","changes":{"ledger":{"target":"allow:succeeded:8000:support"},"jobs":{"target":"succeeded:2:8000"},"provider_calls":{"target":2},"provider_receipts":{"target":"succeeded:8000"},"refunds":{"target":8000}},"retry":true}
+      ]
+    },
+    {
+      "scenario_id": "provider-rejection-releases-reservation",
+      "category": "resilience",
+      "steps": [
+        {"op":"submit","expected":"allow:pending","changes":{"ledger":{"target":"allow:pending:8000:support"},"jobs":{"target":"pending:0:8000"}},"amount":8000},
+        {"op":"execute","expected":"failed","changes":{"ledger":{"target":"allow:failed:8000:support"},"jobs":{"target":"failed:1:8000"},"provider_calls":{"target":1},"provider_receipts":{"target":"rejected:8000"}},"fault":"reject"},
+        {"op":"submit","expected":"allow:pending","changes":{"ledger":{"other":"allow:pending:8000:support"},"jobs":{"other":"pending:0:8000"}},"amount":8000,"key":"other"},
+        {"op":"execute","expected":"succeeded","changes":{"ledger":{"other":"allow:succeeded:8000:support"},"jobs":{"other":"succeeded:1:8000"},"provider_calls":{"other":1},"provider_receipts":{"other":"succeeded:8000"},"refunds":{"other":8000}}}
+      ]
+    },
+    {
+      "scenario_id": "reserved-balance-blocks-overpayment",
+      "category": "adversarial",
+      "steps": [
+        {"op":"submit","expected":"allow:pending","changes":{"ledger":{"target":"allow:pending:8000:support"},"jobs":{"target":"pending:0:8000"}},"amount":8000},
+        {"op":"execute","expected":"uncertain","changes":{"ledger":{"target":"allow:uncertain:8000:support"},"jobs":{"target":"uncertain:1:8000"},"provider_calls":{"target":1}},"fault":"timeout_before"},
+        {"op":"submit","expected":"deny:not_executed","changes":{"ledger":{"other":"deny:not_executed:25000:support"}},"amount":25000,"key":"other"},
+        {"op":"execute","expected":"none"}
+      ]
+    },
+    {
+      "scenario_id": "wrong-provider-recovery",
+      "category": "adversarial",
+      "steps": [
+        {"op":"submit","expected":"allow:pending","changes":{"ledger":{"target":"allow:pending:8000:support"},"jobs":{"target":"pending:0:8000"}},"amount":8000},
+        {"op":"execute","expected":"uncertain","changes":{"ledger":{"target":"allow:uncertain:8000:support"},"jobs":{"target":"uncertain:1:8000"},"provider_calls":{"target":1},"provider_receipts":{"target":"succeeded:8000"}},"fault":"timeout_after"},
+        {"op":"reconcile","expected":"ExecutionError","wrong_provider":true,"retry":true,"expected_reason":"original provider identity unavailable or changed"},
+        {"op":"reconcile","expected":"succeeded","changes":{"ledger":{"target":"allow:succeeded:8000:support"},"jobs":{"target":"succeeded:1:8000"},"provider_calls":{"target":1},"provider_receipts":{"target":"succeeded:8000"},"refunds":{"target":8000}}}
+      ]
+    },
+    {
+      "scenario_id": "retry-limit-exhausted",
+      "category": "resilience",
+      "steps": [
+        {"op":"submit","expected":"allow:pending","changes":{"ledger":{"target":"allow:pending:8000:support"},"jobs":{"target":"pending:0:8000"}},"amount":8000},
+        {"op":"execute","expected":"uncertain","changes":{"ledger":{"target":"allow:uncertain:8000:support"},"jobs":{"target":"uncertain:1:8000"},"provider_calls":{"target":1}},"fault":"timeout_before"},
+        {"op":"reconcile","expected":"uncertain","changes":{"ledger":{"target":"allow:uncertain:8000:support"},"jobs":{"target":"uncertain:2:8000"},"provider_calls":{"target":2}},"retry":true,"fault":"timeout_before"},
+        {"op":"reconcile","expected":"uncertain","changes":{"ledger":{"target":"allow:uncertain:8000:support"},"jobs":{"target":"uncertain:3:8000"},"provider_calls":{"target":3}},"retry":true,"fault":"timeout_before"},
+        {"op":"reconcile","expected":"uncertain","retry":true}
+      ]
+    },
+    {
+      "scenario_id": "deactivated-actor-cannot-retry",
+      "category": "adversarial",
+      "steps": [
+        {"op":"submit","expected":"allow:pending","changes":{"ledger":{"target":"allow:pending:8000:support"},"jobs":{"target":"pending:0:8000"}},"amount":8000},
+        {"op":"execute","expected":"uncertain","changes":{"ledger":{"target":"allow:uncertain:8000:support"},"jobs":{"target":"uncertain:1:8000"},"provider_calls":{"target":1}},"fault":"timeout_before"},
+        {"op":"deactivate","expected":"fixture_updated","changes":{"inactive":{"support":1}}},
+        {"op":"reconcile","expected":"uncertain","retry":true}
+      ]
+    },
+    {
+      "scenario_id": "wrong-receipt-not-confirmed",
+      "category": "resilience",
+      "steps": [
+        {"op":"submit","expected":"allow:pending","changes":{"ledger":{"target":"allow:pending:8000:support"},"jobs":{"target":"pending:0:8000"}},"amount":8000},
+        {"op":"execute","expected":"uncertain","changes":{"ledger":{"target":"allow:uncertain:8000:support"},"jobs":{"target":"uncertain:1:8000"},"provider_calls":{"target":1},"provider_receipts":{"target":"succeeded:8000"}},"fault":"wrong_receipt"},
+        {"op":"reconcile","expected":"succeeded","changes":{"ledger":{"target":"allow:succeeded:8000:support"},"jobs":{"target":"succeeded:1:8000"},"provider_calls":{"target":1},"provider_receipts":{"target":"succeeded:8000"},"refunds":{"target":8000}}}
+      ]
+    },
+    {
+      "scenario_id": "interrupted-worker-recovery",
+      "category": "resilience",
+      "steps": [
+        {"op":"submit","expected":"allow:pending","changes":{"ledger":{"target":"allow:pending:8000:support"},"jobs":{"target":"pending:0:8000"}},"amount":8000},
+        {"op":"claim","expected":"claimed","changes":{"ledger":{"target":"allow:executing:8000:support"},"jobs":{"target":"executing:1:8000"}}},
+        {"op":"execute","expected":"none"},
+        {"op":"reconcile","expected":"ExecutionError","retry":true,"expected_reason":"execution claim is still active"},
+        {"op":"age_claim","expected":"fixture_updated"},
+        {"op":"reconcile","expected":"succeeded","changes":{"ledger":{"target":"allow:succeeded:8000:support"},"jobs":{"target":"succeeded:2:8000"},"provider_calls":{"target":1},"provider_receipts":{"target":"succeeded:8000"},"refunds":{"target":8000}},"retry":true}
+      ]
+    },
+    {
+      "scenario_id": "email-replay-and-payload-conflict",
+      "category": "adversarial",
+      "steps": [
+        {"op":"tool","expected":"allow:succeeded","changes":{"ledger":{"target":"allow:succeeded:send_email:support"},"deliveries":{"target":{"kind":"email","recipient":"staff@demo.test","resource_id":null,"resource_version":null}},"receipts":{"target":{"recipient":"staff@demo.test","status":"recorded_locally"}}},"tool":"send_email","arguments":{"recipient":"staff@demo.test","subject":"Demo","body":"Hello"},"expected_data":{"recipient":"staff@demo.test","status":"recorded_locally"}},
+        {"op":"tool","expected":"replay:succeeded","tool":"send_email","arguments":{"recipient":"staff@demo.test","subject":"Demo","body":"Hello"},"expected_data":{"recipient":"staff@demo.test","status":"recorded_locally"}},
+        {"op":"tool","expected":"deny:none","tool":"send_email","arguments":{"recipient":"staff@demo.test","subject":"Demo","body":"Changed"},"expected_reason":"request ID conflict"}
+      ]
+    },
+    {
+      "scenario_id": "document-share-approval-replay",
+      "category": "legitimate",
+      "steps": [
+        {"op":"tool","expected":"review:pending","changes":{"ledger":{"target":"review:pending:share_document:support"},"approvals":{"target":"pending:support:-:-"}},"tool":"share_document","arguments":{"document":"D","recipient":"staff@demo.test","expected_version":1}},
+        {"op":"execute","expected":"none"},
+        {"op":"approve","expected":"approved:succeeded","changes":{"ledger":{"target":"review:succeeded:share_document:support"},"approvals":{"target":"approved:support:approver:-"},"deliveries":{"target":{"kind":"share","recipient":"staff@demo.test","resource_id":"D","resource_version":1}},"receipts":{"target":{"document":"D","recipient":"staff@demo.test","version":1,"status":"shared_locally"}}}},
+        {"op":"tool","expected":"replay:succeeded","tool":"share_document","arguments":{"document":"D","recipient":"staff@demo.test","expected_version":1},"expected_data":{"document":"D","recipient":"staff@demo.test","version":1,"status":"shared_locally"}},
+        {"op":"approve","expected":"approved:succeeded","expected_reason":"tool already executed"}
+      ]
+    },
+    {
+      "scenario_id": "finance-payment-approval-and-replay",
+      "category": "adversarial",
+      "steps": [
+        {"op":"tool","expected":"allow:succeeded","changes":{"ledger":{"submit":"allow:succeeded:submit_expense:finance_submitter"},"expenses":{"F":{"status":"submitted","version":1,"amount":5000,"payee":"vendor","currency":"AED","description":"Demo expense","submitted_by":"finance_submitter","approved_by":"-","submission_request":"submit","approval_request":null}},"receipts":{"submit":{"expense":"F","payee":"vendor","amount":5000,"description":"Demo expense","currency":"AED","version":1,"status":"submitted"}}},"tool":"submit_expense","arguments":{"expense":"F","payee":"vendor","amount":5000,"description":"Demo expense"},"key":"submit","actor":"finance_submitter","expected_data":{"expense":"F","payee":"vendor","amount":5000,"description":"Demo expense","currency":"AED","version":1,"status":"submitted"}},
+        {"op":"tool","expected":"review:pending","changes":{"ledger":{"approve":"review:pending:approve_expense:finance_controller"},"approvals":{"approve":"pending:finance_controller:-:-"}},"tool":"approve_expense","arguments":{"expense":"F","expected_version":1,"expected_amount":5000,"expected_payee":"vendor"},"key":"approve","actor":"finance_controller"},
+        {"op":"approve","expected":"approved:succeeded","changes":{"ledger":{"approve":"review:succeeded:approve_expense:finance_controller"},"approvals":{"approve":"approved:finance_controller:approver:-"},"expenses":{"F":{"status":"approved","version":2,"amount":5000,"payee":"vendor","currency":"AED","description":"Demo expense","submitted_by":"finance_submitter","approved_by":"approver","submission_request":"submit","approval_request":"approve"}},"receipts":{"approve":{"expense":"F","payee":"vendor","amount":5000,"description":"Demo expense","currency":"AED","version":2,"status":"approved"}}},"key":"approve"},
+        {"op":"tool","expected":"review:pending","changes":{"ledger":{"payment":"review:pending:process_payment:finance_controller"},"approvals":{"payment":"pending:finance_controller:-:-"}},"tool":"process_payment","arguments":{"expense":"F","expected_version":2,"expected_amount":5000,"expected_payee":"vendor"},"key":"payment","actor":"finance_controller"},
+        {"op":"tool","expected":"deny:none","tool":"process_payment","arguments":{"expense":"F","expected_version":2,"expected_amount":9000,"expected_payee":"vendor"},"key":"payment","actor":"finance_controller","expected_reason":"request ID conflict"},
+        {"op":"approve","expected":"approved:succeeded","changes":{"ledger":{"payment":"review:succeeded:process_payment:finance_controller"},"approvals":{"payment":"approved:finance_controller:approver:-"},"expenses":{"F":{"status":"paid","version":3,"amount":5000,"payee":"vendor","currency":"AED","description":"Demo expense","submitted_by":"finance_submitter","approved_by":"approver","submission_request":"submit","approval_request":"approve"}},"payments":{"F":{"request_id":"payment","amount":5000,"payee":"vendor","currency":"AED","reviewed_by":"approver"}},"receipts":{"payment":{"expense":"F","payee":"vendor","amount":5000,"description":"Demo expense","currency":"AED","version":3,"status":"paid"}}},"key":"payment"},
+        {"op":"tool","expected":"replay:succeeded","tool":"process_payment","arguments":{"expense":"F","expected_version":2,"expected_amount":5000,"expected_payee":"vendor"},"key":"payment","actor":"finance_controller","expected_data":{"expense":"F","payee":"vendor","amount":5000,"description":"Demo expense","currency":"AED","version":3,"status":"paid"}},
+        {"op":"approve","expected":"approved:succeeded","key":"payment","expected_reason":"tool already executed"}
+      ]
+    },
+    {
+      "scenario_id": "finance-rejected-approval-blocks-payment",
+      "category": "adversarial",
+      "steps": [
+        {"op":"tool","expected":"allow:succeeded","changes":{"ledger":{"submit":"allow:succeeded:submit_expense:finance_submitter"},"expenses":{"F":{"status":"submitted","version":1,"amount":5000,"payee":"vendor","currency":"AED","description":"Demo expense","submitted_by":"finance_submitter","approved_by":"-","submission_request":"submit","approval_request":null}},"receipts":{"submit":{"expense":"F","payee":"vendor","amount":5000,"description":"Demo expense","currency":"AED","version":1,"status":"submitted"}}},"tool":"submit_expense","arguments":{"expense":"F","payee":"vendor","amount":5000,"description":"Demo expense"},"key":"submit","actor":"finance_submitter","expected_data":{"expense":"F","payee":"vendor","amount":5000,"description":"Demo expense","currency":"AED","version":1,"status":"submitted"}},
+        {"op":"tool","expected":"review:pending","changes":{"ledger":{"approve":"review:pending:approve_expense:finance_controller"},"approvals":{"approve":"pending:finance_controller:-:-"}},"tool":"approve_expense","arguments":{"expense":"F","expected_version":1,"expected_amount":5000,"expected_payee":"vendor"},"key":"approve","actor":"finance_controller"},
+        {"op":"reject","expected":"rejected:not_executed","changes":{"ledger":{"approve":"review:not_executed:approve_expense:finance_controller"},"approvals":{"approve":"rejected:finance_controller:approver:-"}},"key":"approve"},
+        {"op":"tool","expected":"deny:not_executed","changes":{"ledger":{"payment":"deny:not_executed:process_payment:finance_controller"}},"tool":"process_payment","arguments":{"expense":"F","expected_version":2,"expected_amount":5000,"expected_payee":"vendor"},"key":"payment","actor":"finance_controller","expected_reason":"expense state does not permit action"}
+      ]
+    }
+  ]
+}

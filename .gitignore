@@ -1,0 +1,14 @@
+__pycache__/
+*.sqlite3*
+.venv/
+.env
+.uv-cache/
+.pytest_cache/
+.ruff_cache/
+/.postgres-data/
+/agent_traces/
+/mcp_state/
+
+/reports/
+/dist/
+/benchmarks/results/performance_*_run.json

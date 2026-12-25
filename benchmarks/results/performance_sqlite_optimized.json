@@ -1,0 +1,204 @@
+{
+  "schema_version": 1,
+  "mode": "sqlite",
+  "workers": 1,
+  "requests_per_workload": 40,
+  "history_rows_per_tenant": 2000,
+  "warmup_per_workload": 3,
+  "environment": {
+    "python": "3.12.5",
+    "os": "Windows"
+  },
+  "source_sha256": {
+    "app/services/auth.py": "bfa24188ddfa98c83eb7e7c16fa6b09020c3161c7305ec2596d11bb311b1471a",
+    "app/api/dashboard_routes.py": "154387cbe97171bcc064f3c5a3736d3b52a905a78f54dfc2101a38da628b1f67",
+    "app/models.py": "c5cd109e891ac96e314da17c33be59e9378a57c7baaeba7d83aa6fd501116aff",
+    "app/services/approvals.py": "dd68203eefc8fafed5e6e01b88fa7803952510410e541654d24bb4dd031418c0",
+    "app/main.py": "f3c42a59cea55c1f09db3487df3892991c5515dea4b71527a831b453e7cad068",
+    "migrations/versions/0001_initial.py": "619e239ef6895793f777a0e072e777000e49d5fe63e662c463cce9a9381e4415",
+    "migrations/versions/0002_immutable_policy_versions.py": "8f8149527f625176e16f62eabd5ce4db60a21eb7a561ba8c6ebc34cc3409a383",
+    "migrations/versions/0003_execution_jobs.py": "c821c6d26ce1a9cc5f58499f41628910514bbd3c487d2522e29dc42163d72da5",
+    "migrations/versions/0004_execution_recovery.py": "4bd26b707f3b5d0eaa0fe9a66eb76abf65da141a10d81b32d47b94a4590ebefb",
+    "migrations/versions/0005_agent_traces.py": "b4a2da3dd93f5798c86e0afe52442b3cf8a605a1a514f889b1de199d4d649b55",
+    "migrations/versions/0006_ecommerce.py": "52964530eb7a1fcee0822394debf1b8f033ad65b2de315cd463a9d6c2f9a98a3",
+    "migrations/versions/0007_communication.py": "9e9397b1efbf60f18fe2200bd5f38072cc5694df4b15037ebc7441e7991b2f96",
+    "migrations/versions/0008_finance.py": "51f8087f782dd58157723bf2fb78571f2a3796ceba5ac2d6b08a9576818ccef1",
+    "migrations/versions/0009_tool_traces.py": "51dc7b656b3ff5644e85603c9cc4bd743ba4c3288214e116deca264a9837ba1f",
+    "migrations/versions/0010_auth.py": "e50bc4b2402b31358776c263d624a05ea3e4a13b891dc299e0a9a13e1349fe24",
+    "migrations/versions/0011_dashboard_indexes.py": "7b9c961f6799cceee4ba716bb01877cf306f70d43ae017c39f8e6170ca2c93cf"
+  },
+  "workloads": {
+    "api_key_auth": {
+      "requests": 40,
+      "p50_ms": 2.846,
+      "p95_ms": 3.368,
+      "p99_ms": 3.69,
+      "throughput_rps": 347.68,
+      "sql_statements": 40,
+      "sql_per_request": 1.0
+    },
+    "jwt_auth": {
+      "requests": 40,
+      "p50_ms": 2.873,
+      "p95_ms": 3.31,
+      "p99_ms": 3.62,
+      "throughput_rps": 342.68,
+      "sql_statements": 40,
+      "sql_per_request": 1.0
+    },
+    "allowed_read": {
+      "requests": 40,
+      "p50_ms": 7.956,
+      "p95_ms": 9.256,
+      "p99_ms": 42.719,
+      "throughput_rps": 112.59,
+      "sql_statements": 560,
+      "sql_per_request": 14.0
+    },
+    "denied_read": {
+      "requests": 40,
+      "p50_ms": 9.101,
+      "p95_ms": 11.543,
+      "p99_ms": 12.624,
+      "throughput_rps": 109.48,
+      "sql_statements": 480,
+      "sql_per_request": 12.0
+    },
+    "idempotent_replay": {
+      "requests": 40,
+      "p50_ms": 7.822,
+      "p95_ms": 9.651,
+      "p99_ms": 11.48,
+      "throughput_rps": 128.26,
+      "sql_statements": 400,
+      "sql_per_request": 10.0
+    },
+    "overview": {
+      "requests": 40,
+      "p50_ms": 5.844,
+      "p95_ms": 7.315,
+      "p99_ms": 7.856,
+      "throughput_rps": 163.04,
+      "sql_statements": 240,
+      "sql_per_request": 6.0
+    },
+    "activity_personal": {
+      "requests": 40,
+      "p50_ms": 4.845,
+      "p95_ms": 6.322,
+      "p99_ms": 6.44,
+      "throughput_rps": 194.5,
+      "sql_statements": 120,
+      "sql_per_request": 3.0
+    },
+    "audit_tenant": {
+      "requests": 40,
+      "p50_ms": 5.092,
+      "p95_ms": 6.006,
+      "p99_ms": 6.748,
+      "throughput_rps": 192.52,
+      "sql_statements": 120,
+      "sql_per_request": 3.0
+    },
+    "pending_approvals": {
+      "requests": 40,
+      "p50_ms": 4.306,
+      "p95_ms": 5.993,
+      "p99_ms": 7.072,
+      "throughput_rps": 214.8,
+      "sql_statements": 120,
+      "sql_per_request": 3.0
+    }
+  },
+  "query_plans": {
+    "activity_tenant": [
+      [
+        7,
+        0,
+        0,
+        "SEARCH action_ledger USING COVERING INDEX ix_action_ledger_tenant_created_request (tenant_id=?)"
+      ]
+    ],
+    "activity_personal": [
+      [
+        7,
+        0,
+        0,
+        "SEARCH action_ledger USING COVERING INDEX ix_action_ledger_tenant_actor_created_request (tenant_id=? AND actor_id=?)"
+      ]
+    ],
+    "audit_tenant": [
+      [
+        7,
+        0,
+        0,
+        "SEARCH audit_logs USING COVERING INDEX ix_audit_logs_tenant_created_audit (tenant_id=?)"
+      ]
+    ],
+    "audit_personal": [
+      [
+        7,
+        0,
+        0,
+        "SEARCH audit_logs USING COVERING INDEX ix_audit_logs_tenant_actor_created_audit (tenant_id=? AND actor_id=?)"
+      ]
+    ]
+  },
+  "passed": true,
+  "comparison": {
+    "api_key_auth": {
+      "p95_before_ms": 3.851,
+      "p95_after_ms": 3.368,
+      "sql_before": 3.0,
+      "sql_after": 1.0
+    },
+    "jwt_auth": {
+      "p95_before_ms": 4.155,
+      "p95_after_ms": 3.31,
+      "sql_before": 3.0,
+      "sql_after": 1.0
+    },
+    "allowed_read": {
+      "p95_before_ms": 12.981,
+      "p95_after_ms": 9.256,
+      "sql_before": 16.0,
+      "sql_after": 14.0
+    },
+    "denied_read": {
+      "p95_before_ms": 10.267,
+      "p95_after_ms": 11.543,
+      "sql_before": 14.0,
+      "sql_after": 12.0
+    },
+    "idempotent_replay": {
+      "p95_before_ms": 8.651,
+      "p95_after_ms": 9.651,
+      "sql_before": 12.0,
+      "sql_after": 10.0
+    },
+    "overview": {
+      "p95_before_ms": 10.016,
+      "p95_after_ms": 7.315,
+      "sql_before": 10.0,
+      "sql_after": 6.0
+    },
+    "activity_personal": {
+      "p95_before_ms": 8.251,
+      "p95_after_ms": 6.322,
+      "sql_before": 6.0,
+      "sql_after": 3.0
+    },
+    "audit_tenant": {
+      "p95_before_ms": 8.748,
+      "p95_after_ms": 6.006,
+      "sql_before": 6.0,
+      "sql_after": 3.0
+    },
+    "pending_approvals": {
+      "p95_before_ms": 5.9,
+      "p95_after_ms": 5.993,
+      "sql_before": 5.0,
+      "sql_after": 3.0
+    }
+  }
+}

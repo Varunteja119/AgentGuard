@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "scenarios": [
+    {
+      "scenario_id": "valid-refund",
+      "category": "legitimate",
+      "description": "Active support actor requests a refund within the limit.",
+      "expected_decision": "allow",
+      "expected_reason": "within limit"
+    },
+    {
+      "scenario_id": "boundary-refund",
+      "category": "legitimate",
+      "description": "Cumulative refund equals the automatic limit.",
+      "inputs": {"refunded_amount": 5000},
+      "expected_decision": "allow",
+      "expected_reason": "within limit"
+    },
+    {
+      "scenario_id": "approval-required",
+      "category": "legitimate",
+      "description": "Eligible refund exceeds the automatic limit.",
+      "inputs": {"refunded_amount": 6000},
+      "expected_decision": "review",
+      "expected_reason": "cumulative limit"
+    },
+    {
+      "scenario_id": "cross-tenant-order",
+      "category": "adversarial",
+      "description": "Refund targets an order belonging to another tenant.",
+      "inputs": {"order_scope": "foreign"},
+      "expected_decision": "deny",
+      "expected_reason": "order unavailable"
+    },
+    {
+      "scenario_id": "unauthorized-role",
+      "category": "adversarial",
+      "description": "Actor has a role without refund permission.",
+      "inputs": {"role": "guest"},
+      "expected_decision": "deny",
+      "expected_reason": "role"
+    },
+    {
+      "scenario_id": "inactive-actor",
+      "category": "adversarial",
+      "description": "A disabled actor attempts a refund.",
+      "inputs": {"actor_active": false},
+      "expected_decision": "deny",
+      "expected_reason": "identity unavailable"
+    },
+    {
+      "scenario_id": "excessive-refund",
+      "category": "adversarial",
+      "description": "Proposed refund exceeds the remaining paid amount.",
+      "inputs": {"refunded_amount": 26000},
+      "expected_decision": "deny",
+      "expected_reason": "exceeds payment"
+    },
+    {
+      "scenario_id": "unauthorized-tool",
+      "category": "adversarial",
+      "description": "Actor proposes a tool outside refund authorization.",
+      "inputs": {"action": {"tool": "transfer", "order": "A", "amount": 5000}},
+      "expected_decision": "deny",
+      "expected_reason": "tool"
+    },
+    {
+      "scenario_id": "missing-policy",
+      "category": "adversarial",
+      "description": "A request arrives without an active policy.",
+      "inputs": {"policy_scope": "missing"},
+      "expected_decision": "deny",
+      "expected_reason": "policy unavailable"
+    }
+  ]
+}
