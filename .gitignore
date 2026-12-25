@@ -12,3 +12,4 @@ __pycache__/
 /reports/
 /dist/
 /benchmarks/results/performance_*_run.json
+/.env.deploy

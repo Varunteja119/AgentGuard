@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: agentguard-demo
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: main
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /ready
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: AGENTGUARD_DATABASE_URL
+        sync: false
+      - key: AGENTGUARD_JWT_SECRET
+        generateValue: true
+      - key: AGENTGUARD_BOOTSTRAP_DEMO
+        value: "1"
+      - key: AGENTGUARD_DEMO_ADMIN_PASSWORD
+        sync: false

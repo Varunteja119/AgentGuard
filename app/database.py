@@ -5,6 +5,8 @@ from pathlib import Path
 
 from dotenv import dotenv_values
 from sqlalchemy import URL, create_engine, text
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
 from sqlalchemy.orm import sessionmaker
 
 ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
@@ -12,16 +14,39 @@ ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 
 def database_url() -> URL:
     settings = {**dotenv_values(ENV_FILE, interpolate=False), **os.environ}
+    raw_url = settings.get("AGENTGUARD_DATABASE_URL")
+    if raw_url:
+        try:
+            url = make_url(raw_url)
+        except (ArgumentError, ValueError):
+            raise ValueError("Invalid AGENTGUARD_DATABASE_URL") from None
+        if url.drivername not in (
+            "postgres",
+            "postgresql",
+            "postgresql+psycopg",
+        ) or not all((url.host, url.username, url.password, url.database)):
+            raise ValueError("AGENTGUARD_DATABASE_URL must be a PostgreSQL URL")
+        if "-pooler." in url.host:
+            raise ValueError("Use a direct PostgreSQL URL, not the pooled endpoint")
+        if url.query.get("sslmode", "require") not in (
+            "require",
+            "verify-ca",
+            "verify-full",
+        ):
+            raise ValueError("Managed PostgreSQL URL requires TLS")
+        return url.set(drivername="postgresql+psycopg").update_query_dict(
+            {"sslmode": url.query.get("sslmode", "require")}
+        )
     password = settings.get("AGENTGUARD_DB_PASSWORD")
     if not password:
         raise ValueError("AGENTGUARD_DB_PASSWORD is required")
     return URL.create(
         "postgresql+psycopg",
-        username="agentguard_admin",
+        username=settings.get("AGENTGUARD_DB_USER", "agentguard_admin"),
         password=password,
-        host="127.0.0.1",
+        host=settings.get("AGENTGUARD_DB_HOST", "127.0.0.1"),
         port=int(settings.get("AGENTGUARD_DB_PORT", "5433")),
-        database="agentguard",
+        database=settings.get("AGENTGUARD_DB_NAME", "agentguard"),
     )
 
 

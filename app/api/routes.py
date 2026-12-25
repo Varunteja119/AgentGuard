@@ -4,10 +4,12 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, SecretStr
+from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.schemas.actions import REQUEST_ID_PATTERN, Action, Result, ToolResult
 from app.schemas.tools import ToolProposal
+from app.serve import expected_heads
 from app.services.auth import AuthError, Principal, authenticate, login
 from app.services.database_traces import TraceStorageError
 from app.services.postgres import Identity
@@ -103,6 +105,24 @@ def me(request: Request, who: Annotated[Principal, Depends(current_principal)]):
 @router.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@router.get("/ready", include_in_schema=False)
+def ready(request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    sessions = getattr(request.app.state, "sessions", None)
+    try:
+        if sessions is not None:
+            with sessions() as db:
+                versions = frozenset(
+                    db.scalars(text("SELECT version_num FROM alembic_version"))
+                )
+                if versions == expected_heads():
+                    return {"status": "ready"}
+    except SQLAlchemyError:
+        pass
+    response.status_code = 503
+    return {"status": "unavailable"}
 
 
 @router.post("/v1/actions", response_model_exclude_none=True)

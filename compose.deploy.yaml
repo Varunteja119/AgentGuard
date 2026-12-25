@@ -1,0 +1,37 @@
+name: agentguard-deploy
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: agentguard_admin
+      POSTGRES_DB: agentguard
+      POSTGRES_PASSWORD: ${AGENTGUARD_DEPLOY_DB_PASSWORD:?Set a separate deployment password}
+    volumes:
+      - deploy_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agentguard_admin -d agentguard"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  api:
+    build: .
+    environment:
+      AGENTGUARD_DB_HOST: db
+      AGENTGUARD_DB_PORT: "5432"
+      AGENTGUARD_DB_PASSWORD: ${AGENTGUARD_DEPLOY_DB_PASSWORD:?Set a separate deployment password}
+      AGENTGUARD_JWT_SECRET: ${AGENTGUARD_DEPLOY_JWT_SECRET:?Set a separate deployment JWT secret}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${AGENTGUARD_DEPLOY_PORT:-8001}:8000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+volumes:
+  deploy_db:

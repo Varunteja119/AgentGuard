@@ -957,3 +957,63 @@ uv run python -m app.build_release
 ```
 
 Output: dist/agentguard-local.zip and dist/agentguard-local.sha256.
+
+## Phase 8F — deployment
+
+A separate Docker deployment runs the API and same-origin dashboard under an
+unprivileged UID, installs locked runtime dependencies in a multi-stage image,
+and excludes local secrets, traces, databases, and caches from its build
+context. The container starts only after validating configuration and applying
+Alembic migrations under a PostgreSQL advisory lock. /health checks process
+liveness; /ready returns 503 unless PostgreSQL is accessible and its migration
+heads match the application's. A bounded Uvicorn concurrency limit protects
+the small demo instance. Queued execution is not enabled in this deployment
+(no persistent worker/provider state is provisioned). Do not use this demo
+as a production financial, email or external-payment gateway.
+
+### Isolated local Docker deployment
+
+Copy .env.deploy.example to .env.deploy and supply a new database password and
+random JWT signing secret of at least 32 bytes. Do not reuse the development
+database or credentials. Then run:
+
+```powershell
+docker compose --env-file .env.deploy -f compose.deploy.yaml up -d --build --wait
+curl.exe --fail http://127.0.0.1:8001/ready
+docker compose --env-file .env.deploy -f compose.deploy.yaml exec api python -m app.seed_demo
+docker compose --env-file .env.deploy -f compose.deploy.yaml exec api python -m app.manage_credentials set-password --tenant-id 00000000-0000-0000-0000-000000000065 --actor-id 00000000-0000-0000-0000-000000000067
+```
+
+The separate deployment volume persists across ordinary restarts and shutdown.
+The DB has no published host port; the API is bound to loopback port 8001 by
+default. Open http://127.0.0.1:8001/dashboard. Never run down -v on a real
+deployment unless data loss is intended and backed up.
+
+### Render + Neon hosted demo
+
+Use the root render.yaml Blueprint with a separate free Neon PostgreSQL
+project (PostgreSQL 17 where available; choose Oregon to match the web service).
+Use the direct, non-pooler PostgreSQL connection string with TLS, because
+startup migrations require a continuous session for an advisory lock.
+Do not use the local database's password or copy its contents to Neon.
+Render prompts for AGENTGUARD_DATABASE_URL and AGENTGUARD_DEMO_ADMIN_PASSWORD
+and generates the JWT secret. Provide the connection string and a unique
+strong password directly in the Render secret fields, not in Git or chat.
+
+The Blueprint opts in to synthetic demo bootstrap only: the existing
+seed_demo fixtures and policy administrator are created without resetting
+existing passwords or policies. Optional separate support/approver passwords
+can be supplied using AGENTGUARD_DEMO_SUPPORT_PASSWORD and
+AGENTGUARD_DEMO_APPROVER_PASSWORD. After initialization, disable demo
+bootstrap (including removing the password environment variables; set the
+flag to 0 in the deployment configuration if it remains Blueprint-managed).
+There are no default passwords or client-side credentials. For actual
+production, use separate tenants and provisioning, backups, TLS, perimeter
+rate-limits and monitoring, and a least-privilege DB runtime role separate
+from the migration owner.
+
+Deployment runs from the main branch only after CI checks pass. Render
+provides the HTTPS endpoint; verify /ready, /dashboard, and that /auth/me
+without authorization returns 401. The free hosting plan can sleep and has
+usage limits; synthetic data only. The first deploy and new infrastructure
+creation still require the owner's Render and Neon access.

@@ -78,6 +78,25 @@ jobs:
           uv run --no-sync python -m app.run_performance --postgres --workers 2 --requests 10 --history 100 --label run
           cp benchmarks/results/performance_postgresql_run.json reports/
 
+      - name: Docker deployment smoke
+        env:
+          AGENTGUARD_DEPLOY_DB_PASSWORD: ci_docker_db_only
+          AGENTGUARD_DEPLOY_JWT_SECRET: ci_docker_jwt_secret_not_for_real_use_32
+        run: |
+          export COMPOSE_PROJECT_NAME=agentguard-ci
+          compose() { docker compose -f compose.deploy.yaml "$@"; }
+          trap 'compose logs --tail=80; compose down -v' EXIT
+          compose up -d --build --wait --wait-timeout 180
+          curl --fail --silent http://127.0.0.1:8001/ready
+          curl --fail --silent http://127.0.0.1:8001/dashboard > /dev/null
+          test "$(curl --silent -o /dev/null -w '%{http_code}' http://127.0.0.1:8001/auth/me)" = 401
+          test "$(compose exec -T api id -u)" = 10001
+          compose exec -T api python -c 'from app.database import create_db_engine; from sqlalchemy import text; e = create_db_engine(); c = e.connect(); assert c.scalar(text("select count(*) from tenants")) == 0; c.close(); e.dispose()'
+
+          compose exec -T -e AGENTGUARD_BOOTSTRAP_DEMO=1 -e AGENTGUARD_DEMO_ADMIN_PASSWORD=ci_only_demo_password api python -c 'import os; from app.serve import prepare_database,demo_settings; prepare_database(demo_settings(os.environ))'
+          compose exec -T -e AGENTGUARD_BOOTSTRAP_DEMO=1 -e AGENTGUARD_DEMO_ADMIN_PASSWORD=ci_other_demo_password api python -c 'import os; from app.serve import prepare_database,demo_settings; prepare_database(demo_settings(os.environ))'
+          curl --fail --silent -H 'Content-Type: application/json' -d '{"tenant_id":"00000000-0000-0000-0000-000000000065","actor_id":"00000000-0000-0000-0000-000000000067","password":"ci_only_demo_password"}' http://127.0.0.1:8001/auth/login > /dev/null
+
       - name: Upload verification reports
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
